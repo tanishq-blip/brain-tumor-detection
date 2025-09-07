@@ -1,0 +1,245 @@
+
+import os
+import cv2
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import accuracy_score
+import numpy as np
+
+training_dir = 'training_data'
+testing_dir = 'testing_data'
+no_tumor_dir = os.path.join(testing_dir, 'no_tumor')
+user_testing_dir = os.path.join(testing_dir, 'user_testing')
+pituitary_tumor_dir = os.path.join(testing_dir, 'pituitary_tumor')
+path = os.listdir(training_dir)
+classes = {'no_tumor':0, 'pituitary_tumor':1}
+
+X = []
+Y = []
+for cls in classes:
+    pth = os.path.join(training_dir,cls)
+    for j in os.listdir(pth):
+        img = cv2.imread(pth+ '/' +j, 0)
+        img = cv2.resize(img, (200,200))
+        X.append(img)
+        Y.append(classes[cls])
+        
+np.unique(Y)
+
+X = np.array(X)
+Y = np.array(Y)
+
+pd.Series(Y).value_counts()
+#print(X.shape)
+
+#image=X[0]
+#plt.imshow(image, cmap='gray')
+#plt.show()
+
+X_updated = X.reshape(len(X), -1)
+#print(X_updated.shape)
+
+xtrain, xtest, ytrain, ytest = train_test_split(X_updated, Y, random_state=10, test_size=.20)
+#print(xtrain.shape, xtest.shape)
+
+#print(xtrain.max(), xtrain.min())
+#print(xtest.max(), xtest.min())
+xtrain = xtrain/255
+xtest = xtest/255
+#print(xtrain.max(), xtrain.min())
+#print(xtest.max(), xtest.min())
+
+pca_train = xtrain
+pca_test = xtest
+
+from sklearn.linear_model import LogisticRegression
+from sklearn.svm import SVC
+
+import warnings
+warnings.filterwarnings('ignore')
+lg = LogisticRegression(C=0.1)
+lg.fit(pca_train, ytrain)
+
+sv = SVC()
+sv.fit(pca_train, ytrain)
+
+#print("Training Score: ", lg.score(pca_train,ytrain))
+#print("Testing Score: ", lg.score(pca_test,ytest))
+
+#print("Training Score: ", sv.score(pca_train,ytrain))
+#print("Testing Score: ", sv.score(pca_test,ytest))
+
+pred = sv.predict(pca_test)
+np.where(ytest!=pred)
+
+print(pred[36])
+print(ytest[36])
+
+
+dec = {0:"no tumor", 1:"positive tumor"}
+
+
+
+# Get a list of image filenames
+image_filenames = os.listdir(no_tumor_dir)[:10]  # Limit to first 10 images
+
+# Display the images and predict their classes
+for i, filename in enumerate(image_filenames):
+    # Load the image
+    image = cv2.imread(os.path.join(no_tumor_dir, filename), 0)  # Read in grayscale
+
+    # Resize the image to a standard size (optional)
+    image = cv2.resize(image, (200, 200))
+
+    # Reshape the image data for SVM prediction
+    image_data = image.reshape(1, -1) / 255  # Normalize pixel values to range [0, 1]
+
+    # Predict the class of the image
+    prediction = sv.predict(image_data)[0]
+
+    # Create a subplot and display the image
+    plt.subplot(2, 5, i + 1)
+    plt.imshow(image, cmap='gray')
+    plt.title(dec[prediction])
+    plt.axis('off')
+
+# Show the plot
+plt.tight_layout()
+plt.show()
+
+# Get a list of image filenames
+image_filenames = os.listdir(pituitary_tumor_dir)[:10]  # Limit to first 10 images
+
+# Display the images and predict their classes
+for i, filename in enumerate(image_filenames):
+    # Load the image
+    image = cv2.imread(os.path.join(pituitary_tumor_dir, filename), 0)  # Read in grayscale
+
+    # Resize the image to a standard size (optional)
+    image = cv2.resize(image, (200, 200))
+
+    # Reshape the image data for SVM prediction
+    image_data = image.reshape(1, -1) / 255  # Normalize pixel values to range [0, 1]
+
+    # Predict the class of the image
+    prediction = sv.predict(image_data)[0]
+
+    # Create a subplot and display the image
+    plt.subplot(2, 5, i + 1)
+    plt.imshow(image, cmap='gray')
+    plt.title(dec[prediction])
+    plt.axis('off')
+
+# Show the plot
+plt.tight_layout()
+plt.show()
+
+#user interface
+
+import tkinter as tk
+import cv2
+import numpy as np
+from sklearn.svm import SVC
+from PIL import ImageTk, Image
+from tkinter import filedialog
+
+# Load the trained SVM model
+sv = SVC()
+
+def select_image():
+    global selected_image_path, image_label
+
+    selected_image_path = tk.filedialog.askopenfilename(filetypes=[("Images", "*.jpg;*.png")])
+    file_path_label.config(text=selected_image_path)
+
+
+def display_image():
+    global selected_image_path, image_object
+
+    if selected_image_path:
+        # Load image and convert to RGB
+        image = cv2.imread(selected_image_path)
+        image = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+        # Resize image to a suitable size
+        image = cv2.resize(image, (200, 200))
+
+        # Convert image to PIL Image format
+        pil_image = Image.fromarray(image)
+
+        # Create a PhotoImage object from the PIL Image
+        image_object = ImageTk.PhotoImage(pil_image)
+
+        # Set image label with the PhotoImage object
+        image_label.config(image=image_object)
+        image_label.image = image_object
+
+
+root = tk.Tk()
+root.title("Image Classification")
+root.geometry("500x300")  # Set window size
+
+
+upload_frame = tk.Frame(root)
+upload_frame.pack()
+
+upload_label = tk.Label(upload_frame, text="Select an image:")
+upload_label.pack()
+
+upload_button = tk.Button(upload_frame, text="Upload", command=select_image)
+upload_button.pack()
+
+
+file_path_label = tk.Label(upload_frame, text="")
+file_path_label.pack()
+
+# Display image section
+display_frame = tk.Frame(root)
+display_frame.pack()
+
+display_button = tk.Button(display_frame, text="Display Image", command=display_image)
+display_button.pack()
+
+image_label = tk.Label(display_frame)
+image_label.pack()
+
+
+
+
+
+def process_and_predict():
+    
+ if selected_image_path:
+
+     sv = SVC()
+     sv.fit(pca_train, ytrain)
+     img = cv2.imread(selected_image_path, 0)
+     img = cv2.resize(img, (200, 200))
+     img_data = img.reshape(1, -1) / 255
+     prediction = sv.predict(img_data)[0]
+     prediction_label.config(text=dec[prediction])
+ else:
+    prediction_label.config(text="Please select an image")
+
+
+
+
+
+
+
+prediction_frame = tk.Frame(root)
+prediction_frame.pack()
+
+prediction_label = tk.Label(prediction_frame, text="")
+prediction_label.pack()
+
+predict_button = tk.Button(prediction_frame, text="Predict", command=process_and_predict)
+predict_button.pack()
+
+
+root.mainloop()
+
+
+
+print('works')
